@@ -158,16 +158,8 @@ function officeCanvas(ctx) {
 }
 
 function lowerSection(ctx) {
-  const map = `<div class="card mobmap-card"><h2 style="font-size:14px;margin-bottom:8px">خريطة سريعة</h2>
-    <div class="mobmap">${ctx.depts.map(d => {
-      const n = ctx.members.filter(m => m.dept === d.key).length;
-      const open = ctx.tasks.filter(t => t.dept === d.key && t.status !== 'done').length;
-      return `<a href="/?dept=${d.key}"><span class="dotc" style="background:${esc(d.color)}"></span>${esc(d.name)}
-        <em>${ar(open)} مهمة · ${ar(n)} أشخاص</em></a>`;
-    }).join('')}</div></div>`;
   return `<section class="lower">
     ${todayStrip(ctx)}
-    ${ctx.role.kind === 'owner' ? map : ''}
     <div class="card" style="margin-top:14px">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
         <h2 style="flex:1">لوحة المهام</h2>
@@ -176,6 +168,90 @@ function lowerSection(ctx) {
       ${boardHtml(ctx)}
     </div>
   </section>`;
+}
+
+function mobmapList(ctx) {
+  return `<div class="mobmap">${ctx.depts.map(d => {
+    const n = ctx.members.filter(m => m.dept === d.key).length;
+    const open = ctx.tasks.filter(t => t.dept === d.key && t.status !== 'done').length;
+    return `<a href="/?dept=${d.key}"><span class="dotc" style="background:${esc(d.color)}"></span>${esc(d.name)}
+      <em>${ar(open)} مهمة · ${ar(n)} أشخاص</em></a>`;
+  }).join('')}</div>`;
+}
+
+function officeStage(ctx) {
+  return `<div class="segbar" role="tablist" aria-label="طريقة عرض المكتب">
+    <button type="button" class="on" data-view="office">المكتب</button>
+    <button type="button" data-view="list">قائمة الأقسام</button>
+  </div>
+  <div class="officeview" id="officeView">
+    <div class="pan" id="pan"><div class="pan-inner" id="panInner">${officeCanvas(ctx)}</div></div>
+    <div class="zoombar">
+      <button type="button" data-zoom="out" aria-label="تصغير">−</button>
+      <button type="button" data-zoom="in" aria-label="تكبير">+</button>
+      <button type="button" data-fit>الكل</button>
+      <span class="znote">اسحب بإصبعك تتحرك في المكتب · دلوقتي تقدر تكبّر</span>
+    </div>
+  </div>
+  <div class="listview hide" id="listView">${mobmapList(ctx)}</div>`;
+}
+
+function sheetMarkup() {
+  return `<div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet" aria-hidden="true" role="dialog" aria-modal="true" aria-label="بطاقة">
+    <div class="grab"></div>
+    <button type="button" class="sheet-close" data-sheet-close aria-label="إغلاق">✕</button>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>`;
+}
+
+function officeScript() {
+  return `<script>(function(){
+  var pan=document.getElementById('pan'),inner=document.getElementById('panInner');
+  if(!pan||!inner)return;
+  var z=1,cv=inner.querySelector('.canvas'),mq=window.matchMedia('(max-width:900px)');
+  function apply(v){
+    if(!mq.matches){inner.style.width='';inner.style.height='';if(cv)cv.style.transform='';return;}
+    z=Math.max(0.6,Math.min(1.8,v));
+    inner.style.width=(1000*z)+'px';inner.style.height=(700*z)+'px';
+    if(cv)cv.style.transform='scale('+z+')';}
+  function center(){pan.scrollLeft=Math.max(0,(inner.offsetWidth-pan.clientWidth)/2);pan.scrollTop=Math.max(0,(inner.offsetHeight-pan.clientHeight)/2);}
+  apply(1);center();
+  document.querySelectorAll('[data-zoom]').forEach(function(b){b.addEventListener('click',function(){apply(z+(b.dataset.zoom==='in'?0.25:-0.25));});});
+  var fit=document.querySelector('[data-fit]');
+  if(fit)fit.addEventListener('click',function(){apply(0.62);center();});
+  document.querySelectorAll('[data-view]').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('[data-view]').forEach(function(x){x.classList.toggle('on',x===b);});
+    var office=b.dataset.view==='office';
+    document.getElementById('officeView').classList.toggle('hide',!office);
+    document.getElementById('listView').classList.toggle('hide',office);
+  });});
+  var sheet=document.getElementById('sheet'),body=document.getElementById('sheetBody'),scrim=document.getElementById('scrim');
+  function open(url){fetch(url,{headers:{'X-Part':'sheet'}}).then(function(r){return r.ok?r.text():'';}).then(function(h){
+    if(!h)return;body.innerHTML=h;sheet.classList.add('open');scrim.classList.add('open');sheet.setAttribute('aria-hidden','false');});}
+  function close(){sheet.classList.remove('open');scrim.classList.remove('open');sheet.setAttribute('aria-hidden','true');}
+  if(window.matchMedia('(max-width:900px)').matches){
+    document.addEventListener('click',function(e){
+      var a=e.target.closest?e.target.closest('.pan .av,.pan .zone,.listview a'):null;
+      if(!a)return;
+      var href=a.getAttribute('href')||'',m=href.match(/[?&]m=(\\d+)/),d=href.match(/[?&]dept=([\\w-]+)/);
+      if(!m&&!d)return;
+      e.preventDefault();
+      open(m?'/panel/m/'+m[1]:'/panel/dept/'+d[1]);
+    });
+  }
+  if(scrim)scrim.addEventListener('click',close);
+  // a link like /?m=3 opens the same card as a sheet on a phone
+  if(window.matchMedia('(max-width:900px)').matches){
+    var qs=location.search,m0=qs.match(/[?&]m=(\\d+)/),d0=qs.match(/[?&]dept=([\\w-]+)/);
+    if(m0)open('/panel/m/'+m0[1]);else if(d0)open('/panel/dept/'+d0[1]);
+  }
+  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-sheet-close]'))close();});
+  var sy=null,dy=0;
+  sheet.addEventListener('touchstart',function(e){if(body.scrollTop>0)return;sy=e.touches[0].clientY;dy=0;},{passive:true});
+  sheet.addEventListener('touchmove',function(e){if(sy===null)return;dy=e.touches[0].clientY-sy;if(dy>0){sheet.style.transition='none';sheet.style.transform='translateY('+dy+'px)';}},{passive:true});
+  sheet.addEventListener('touchend',function(){sheet.style.transition='';sheet.style.transform='';if(dy>70)close();sy=null;dy=0;},{passive:true});
+})();</script>`;
 }
 
 function officePage(ctx) {
@@ -187,9 +263,11 @@ function officePage(ctx) {
     const d = ctx.depts.find(x => x.key === ctx.sel.id);
     side = d ? deptPanel(d, ctx) : teamCard(ctx);
   } else side = teamCard(ctx);
-  const body = `<main class="wrap"><section class="stage">${officeCanvas(ctx)}
+  const body = `<main class="wrap${ctx.role.kind === 'member' ? ' member' : ''}">
+    <div class="mobcounters">${todayStrip(ctx)}</div>
+    <section class="stage">${officeStage(ctx)}
     <div class="hint">${ctx.role.kind === 'member' ? 'دي بطاقتك ومهامك. باقي المكتب مش ظاهر لك.' : '<b>اضغط على أي شخص</b> في المكتب يفتح بطاقته، أو على اسم قسم تشوف شغله'}</div></section>
-    <aside class="${ctx.sel ? '' : 'side-default'}">${side}</aside></main>${lowerSection(ctx)}`;
+    <aside class="${ctx.sel ? '' : 'side-default'}">${side}</aside>${sheetMarkup()}</main>${lowerSection(ctx)}${officeScript()}`;
   return shell({ title: 'المكتب الافتراضي', active: 'المكتب', ctx, body });
 }
 
@@ -230,4 +308,4 @@ function boardPage(ctx) {
   return shell({ title: 'اللوحة', active: 'اللوحة', ctx, body });
 }
 
-module.exports = { shell, loginPage, officePage, boardPage, personPanel, deptPanel, boardHtml, todayStrip, taskCard };
+module.exports = { shell, loginPage, officePage, boardPage, personPanel, deptPanel, boardHtml, todayStrip, taskCard, mobmapList };

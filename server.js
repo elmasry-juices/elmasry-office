@@ -255,6 +255,20 @@ const requestListener = async (req, res) => {
   }
   if (p === '/board') return send(res, 200, V.boardPage(await loadCtx(acct, null)));
   if (p === '/team') return send(res, 200, await teamPage(await loadCtx(acct, null)));
+  const pm = req.method === 'GET' && p.match(/^\/panel\/(m|dept)\/([A-Za-z0-9_-]+)$/);
+  if (pm) {
+    const ctx = await loadCtx(acct, null);
+    if (pm[1] === 'm') {
+      const who = ctx.members.find(m => m.id === +pm[2]);
+      if (!who) return send(res, 404, '');
+      ctx.me2 = who; ctx.sel = { type: 'm', id: who.id };
+      return send(res, 200, V.personPanel(who, ctx));
+    }
+    const d = ctx.depts.find(x => x.key === pm[2]);
+    if (!d) return send(res, 404, '');
+    ctx.sel = { type: 'dept', id: d.key };
+    return send(res, 200, V.deptPanel(d, ctx));
+  }
   if (p === '/settings') {
     const ctx = await loadCtx(acct, null);
     if (!ctx.canEdit) return redirect(res, '/');

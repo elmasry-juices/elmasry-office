@@ -131,6 +131,23 @@ const ok = (n, v) => { if (v) { pass++; console.log('PASS ' + n); } else { fail+
   // persistence
   ok('data is in the database, not in memory', !!mine && (await db.prepare('SELECT status FROM tasks WHERE id=?').get(mine.id)).status === 'review');
 
+  // phone: office stage, view switch, person card as a bottom sheet
+  const officeHtml = await (await G('/', owner)).text();
+  ok('office page ships the phone view switch', officeHtml.includes('data-view="office"') && officeHtml.includes('data-view="list"'));
+  ok('office page ships a pan container', officeHtml.includes('id="pan"') && officeHtml.includes('class="pan-inner"'));
+  ok('office page ships the bottom sheet', officeHtml.includes('id="sheet"') && officeHtml.includes('id="scrim"'));
+  ok('sheet markup has a close button', officeHtml.includes('data-sheet-close'));
+  const someOne = await db.prepare('SELECT id, name FROM members ORDER BY id LIMIT 1').get();
+  const frag = await G('/panel/m/' + someOne.id, owner);
+  const fragHtml = await frag.text();
+  ok('person card fragment -> 200', frag.status === 200);
+  ok('person card fragment is the card, not a page', fragHtml.includes('بطاقة الشخص') && !fragHtml.includes('<html'));
+  ok('person card fragment names the person', fragHtml.includes(someOne.name));
+  ok('unknown person fragment -> 404', (await G('/panel/m/999999', owner)).status === 404);
+  const deptFrag = await G('/panel/dept/prod', owner);
+  ok('dept card fragment -> 200', deptFrag.status === 200 && (await deptFrag.text()).includes('الإنتاج'));
+  ok('card fragment needs a session', (await G('/panel/m/' + someOne.id)).status === 303);
+
   // demo reset, last because it deletes the demo rows
   const before = (await db.prepare('SELECT count(*) c FROM tasks WHERE is_demo=1').get()).c;
   ok('demo rows exist before the reset', Number(before) > 0);
