@@ -13,7 +13,10 @@ const MULTI_ACCOUNT = process.env.MULTI_ACCOUNT === '1';
 
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
-const ZONES = JSON.parse(fs.readFileSync(path.join(PUB, 'zones.json'), 'utf8'));
+// Bundled (Netlify) builds inline the JSON; a plain checkout reads it from disk.
+let ZONES;
+try { ZONES = require('./public/zones.json'); }
+catch (e) { ZONES = JSON.parse(fs.readFileSync(path.join(PUB, 'zones.json'), 'utf8')); }
 const TYPES = { '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json',
   '.woff2': 'font/woff2', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon' };
 
