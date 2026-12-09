@@ -1,0 +1,17 @@
+{
+  "name": "office-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Virtual office for a juice cafe: team, departments, tasks, roles",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/suite.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "pg": "^8.13.0"
+  }
+}
