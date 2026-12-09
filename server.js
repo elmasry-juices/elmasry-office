@@ -193,7 +193,7 @@ async function taskForm(ctx, q) {
 
 /* ---------------- server ---------------- */
 
-const server = http.createServer(async (req, res) => {
+const requestListener = async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   const q = url.searchParams;
@@ -365,12 +365,26 @@ const server = http.createServer(async (req, res) => {
   }
 
   send(res, 404, '<h1 style="font-family:sans-serif;padding:40px">مش موجود</h1>');
-});
+};
 
-(async () => {
-  const mode = await ready;
-  const boot = await A.ensureOwner();
-  if (boot.created) console.log('[auth] owner account created: ' + boot.username +
-    (boot.fromEnv ? ' (password from OWNER_PASSWORD)' : ' — initial password written to ' + boot.file));
-  server.listen(PORT, '0.0.0.0', () => console.log('office app on http://localhost:' + PORT + ' · ' + mode));
-})();
+const server = http.createServer(requestListener);
+
+let bootPromise = null;
+function boot() {
+  if (!bootPromise) bootPromise = (async () => {
+    const mode = await ready;
+    const info = await A.ensureOwner();
+    if (info.created) console.log('[auth] owner account created: ' + info.username +
+      (info.fromEnv ? ' (password from OWNER_PASSWORD)' : ' — initial password written to ' + info.file));
+    return mode;
+  })();
+  return bootPromise;
+}
+
+module.exports = { requestListener, boot, server, MULTI_ACCOUNT };
+
+// Serverless hosts (Netlify) import the handler and never listen.
+if (process.env.OFFICE_SERVERLESS !== '1') {
+  boot().then(mode => server.listen(PORT, '0.0.0.0',
+    () => console.log('office app on http://localhost:' + PORT + ' · ' + mode)));
+}
